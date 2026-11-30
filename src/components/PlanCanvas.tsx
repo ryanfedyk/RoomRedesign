@@ -7,7 +7,7 @@ import { add, bbox, dist, itemPieces, localToWorld, normAngle, planBounds, rot, 
 import { clampOpening, rotateBy } from '../state/actions';
 import { fmtLen, IN } from '../model/units';
 import { uid } from '../model/id';
-import { isFloorLayer } from '../model/catalog';
+import { isCountertop, isFloorLayer, isWorksurface } from '../model/catalog';
 
 type Drag =
   | { type: 'pan'; start: Vec; view: View; moved: boolean; tapTarget: 'background' | 'wall-draw' | 'point'; wallId?: string }
@@ -659,6 +659,16 @@ export function snapItem(item: Item, plan: Plan, others: Item[], thr: number): V
     const ro = normAngle(o.rotation) % 90;
     if (o.shape !== 'circle' && ro > 0.5 && ro < 89.5) continue;
     const ob = bbox(itemPieces(o).flat());
+    if (isCountertop(item) && isWorksurface(o) && bb.minX < ob.maxX && bb.maxX > ob.minX && bb.minY < ob.maxY && bb.maxY > ob.minY) {
+      // resting on an island or counter: line up with its inside edges or centre
+      tryX(ob.minX, bb.minX);
+      tryX(ob.maxX, bb.maxX);
+      tryX((ob.minX + ob.maxX) / 2, (bb.minX + bb.maxX) / 2);
+      tryY(ob.minY, bb.minY);
+      tryY(ob.maxY, bb.maxY);
+      tryY((ob.minY + ob.maxY) / 2, (bb.minY + bb.maxY) / 2);
+      continue;
+    }
     const nearY = !(bb.maxY < ob.minY - thr * 3 || bb.minY > ob.maxY + thr * 3);
     const nearX = !(bb.maxX < ob.minX - thr * 3 || bb.minX > ob.maxX + thr * 3);
     if (nearY) {

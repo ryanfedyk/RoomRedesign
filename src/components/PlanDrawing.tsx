@@ -67,7 +67,7 @@ function Glyph({ it, stroke, sw }: { it: Item; stroke: string; sw: number }) {
       </g>
     );
   }
-  if (k === 'range') {
+  if (k === 'range' || k === 'cooktop') {
     const r = Math.min(w, d) * 0.15;
     return (
       <g fill="none" stroke={stroke} strokeWidth={sw * 0.8}>
@@ -295,6 +295,7 @@ function layer(it: Item) {
   if (it.category === 'rug') return 0;
   if (it.category === 'chair') return 1;
   if (it.category === 'kitchen' && it.kind === 'counter') return 1;
+  if (it.kind === 'sink' || it.kind === 'cooktop') return 3; // drawn on top of islands and counters
   return 2;
 }
 

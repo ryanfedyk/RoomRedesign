@@ -79,6 +79,7 @@ const rows: Row[] = [
   ['fridge', 'Fridge', 'kitchen', 'fridge', 'rect', 36, 30, 70, { fixed: true }],
   ['range', 'Range / stove', 'kitchen', 'range', 'rect', 30, 26, 36, { fixed: true, heat: true }],
   ['sink', 'Kitchen sink', 'kitchen', 'sink', 'rect', 33, 22, 36, { fixed: true }],
+  ['cooktop', 'Cooktop', 'kitchen', 'cooktop', 'rect', 30, 21, 36, { fixed: true, heat: true }],
   ['dishwasher', 'Dishwasher', 'kitchen', 'dishwasher', 'rect', 24, 24, 34, { fixed: true }],
 
   // Bath fixtures
@@ -158,10 +159,17 @@ export function swapOptions(item: Item): CatalogEntry[] {
   return [...sameKind, ...sameCat];
 }
 
+/** Fixtures that sit on top of an island or counter (a sink, a cooktop). */
+export const isCountertop = (it: Item) => it.kind === 'sink' || it.kind === 'cooktop';
+/** Surfaces that countertop fixtures can sit on. */
+export const isWorksurface = (it: Item) => it.kind === 'island' || it.kind === 'counter' || it.kind === 'sideboard' || it.kind === 'cabinet';
+/** True when one item is a countertop fixture resting on the other. */
+export const onSurface = (a: Item, b: Item) => (isCountertop(a) && isWorksurface(b)) || (isCountertop(b) && isWorksurface(a));
+
 /** Items that sit on the floor plane and never block (rugs). */
 export const isFloorLayer = (it: Item) => it.category === 'rug';
 
 /** Companion pieces that are meant to sit close to others; excluded from walkway checks. */
 export function isCompanion(it: Item): boolean {
-  return ['coffee-table', 'side-table', 'ottoman', 'nightstand', 'lamp', 'plant', 'dining-chair', 'office-chair', 'stool', 'heater'].includes(it.kind ?? '') || it.category === 'rug';
+  return ['coffee-table', 'side-table', 'ottoman', 'nightstand', 'lamp', 'plant', 'dining-chair', 'office-chair', 'stool', 'heater'].includes(it.kind ?? '') || it.category === 'rug' || isCountertop(it);
 }

@@ -181,7 +181,9 @@ button:disabled { opacity: 0.35; cursor: default; }
   .brand span { display: none; }
   .text-btn span { display: none; }
   .text-btn { padding: 0 8px; }
-  .top-actions .icon-btn { width: 40px; }
+  .top-actions .icon-btn { width: 36px; }
+  .text-btn.units { padding: 0 6px; }
+  .layout-btn { padding: 4px 8px; }
   .topbar { gap: 6px; padding-left: 8px; padding-right: 4px; }
   .panel {
     left: 8px; right: 8px; width: auto; top: auto;

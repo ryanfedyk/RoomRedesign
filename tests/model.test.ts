@@ -145,3 +145,21 @@ describe('cloud sync decisions', () => {
     expect(shouldApplyRemote(local(5), { doc: local(9), updatedAt: 9, clientId: 'other' }, 'me')).toBe(true);
   });
 });
+
+describe('countertop fixtures', () => {
+  it('a sink or cooktop can sit on the island without warnings', () => {
+    const doc = sampleDoc();
+    const items = doc.layouts[0].items;
+    const island = items.find((i) => i.kind === 'island')!;
+    const sink = { ...itemFromEntry(entry('sink'), { x: island.x - 18 * IN, y: island.y }), fixed: false };
+    const cook = { ...itemFromEntry(entry('cooktop'), { x: island.x + 19 * IN, y: island.y }), fixed: false };
+    expect(allWarnings(doc.plan, [...items, sink, cook]).map((w) => w.message)).toEqual([]);
+  });
+  it('still warns when a sink lands on the sofa', () => {
+    const doc = sampleDoc();
+    const items = doc.layouts[0].items;
+    const couch = items.find((i) => i.name === 'Couch')!;
+    const sink = { ...itemFromEntry(entry('sink'), { x: couch.x, y: couch.y }), fixed: false };
+    expect(overlapWarnings([...items, sink]).length).toBeGreaterThan(0);
+  });
+});
