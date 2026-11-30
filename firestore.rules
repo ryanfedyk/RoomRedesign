@@ -1,0 +1,14 @@
+// Rules for Room Redesign's data. If this Firebase project already has rules for another app,
+// paste only the `match /roomRedesign/{uid}` block inside its existing `match /databases/{database}/documents { ... }`.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in person can read and write only their own Room Redesign document.
+    match /roomRedesign/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000;
+    }
+  }
+}
