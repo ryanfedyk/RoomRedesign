@@ -17,6 +17,7 @@ export const COLORS: Record<string, { fill: string; stroke: string }> = {
   tree: { fill: '#2f7a4c', stroke: '#1d5232' },
   heat: { fill: '#f4cdb8', stroke: '#bb5328' },
   custom: { fill: '#f3e3a3', stroke: '#9b8226' },
+  structure: { fill: '#e9e6df', stroke: '#55524c' },
 };
 
 export const WALL = '#26282b';
@@ -31,6 +32,7 @@ const pts = (p: Poly) => p.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).joi
 function Glyph({ it, stroke, sw }: { it: Item; stroke: string; sw: number }) {
   const { w, d } = it;
   const k = it.kind;
+  if (k === 'stairs' || k === 'stairs-l') return <StairGlyph it={it} stroke={stroke} sw={sw} />;
   if (it.shape !== 'rect') return null;
   if (k === 'sofa' || k === 'armchair') {
     const back = Math.min(d * 0.28, 9 * 2.54);
@@ -85,6 +87,36 @@ function Glyph({ it, stroke, sw }: { it: Item; stroke: string; sw: number }) {
     return <line x1={-w / 2} y1={0} x2={w / 2} y2={0} stroke={stroke} strokeWidth={sw * 0.6} opacity={0.6} />;
   }
   return null;
+}
+
+/** Treads every ~10 in and an arrow pointing up the stairs (local -y is "up"). */
+function StairGlyph({ it, stroke, sw }: { it: Item; stroke: string; sw: number }) {
+  const { w, d } = it;
+  const tread = 10 * 2.54;
+  const lines: JSX.Element[] = [];
+  if (it.shape === 'L') {
+    const arm = Math.min(it.arm ?? w / 2, w, d);
+    // vertical run (left arm), then the landing, then the horizontal run (bottom arm) to the right
+    for (let y = -d / 2 + tread; y < d / 2 - arm; y += tread) lines.push(<line key={'v' + y} x1={-w / 2} y1={y} x2={-w / 2 + arm} y2={y} />);
+    for (let x = -w / 2 + arm + tread; x < w / 2; x += tread) lines.push(<line key={'h' + x} x1={x} y1={d / 2 - arm} x2={x} y2={d / 2} />);
+    const cx = -w / 2 + arm / 2;
+    const cy = d / 2 - arm / 2;
+    return (
+      <g stroke={stroke} strokeWidth={sw * 0.8} fill="none">
+        {lines}
+        <path d={`M ${w / 2 - tread} ${cy} L ${cx} ${cy} L ${cx} ${-d / 2 + tread}`} strokeWidth={sw * 1.4} />
+        <path d={`M ${cx - 5} ${-d / 2 + tread + 7} L ${cx} ${-d / 2 + tread} L ${cx + 5} ${-d / 2 + tread + 7}`} strokeWidth={sw * 1.4} />
+      </g>
+    );
+  }
+  for (let y = -d / 2 + tread; y < d / 2; y += tread) lines.push(<line key={y} x1={-w / 2} y1={y} x2={w / 2} y2={y} />);
+  return (
+    <g stroke={stroke} strokeWidth={sw * 0.8} fill="none">
+      {lines}
+      <line x1={0} y1={d / 2 - tread / 2} x2={0} y2={-d / 2 + tread / 2} strokeWidth={sw * 1.4} />
+      <path d={`M ${-6} ${-d / 2 + tread / 2 + 8} L 0 ${-d / 2 + tread / 2} L 6 ${-d / 2 + tread / 2 + 8}`} strokeWidth={sw * 1.4} />
+    </g>
+  );
 }
 
 function TreeGlyph({ it, sw }: { it: Item; sw: number }) {

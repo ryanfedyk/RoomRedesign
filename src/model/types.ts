@@ -62,6 +62,7 @@ export type Category =
   | 'rug'
   | 'tree'
   | 'heat'
+  | 'structure'
   | 'custom';
 
 export interface Item {

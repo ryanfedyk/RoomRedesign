@@ -87,6 +87,12 @@ const rows: Row[] = [
   ['vanity', 'Vanity', 'bath', 'vanity', 'rect', 24, 20, 34, { fixed: true }],
   ['tub', 'Bathtub', 'bath', 'tub', 'rect', 60, 30, 20, { fixed: true }],
 
+  // Structure
+  ['stairs', 'Stairs (straight)', 'structure', 'stairs', 'rect', 36, 120, 108, { fixed: true, note: '3 × 10 ft' }],
+  ['stairs-wide', 'Stairs (wide)', 'structure', 'stairs', 'rect', 42, 132, 108, { fixed: true, note: '3.5 × 11 ft' }],
+  ['stairs-l', 'Stairs (L-shaped)', 'structure', 'stairs-l', 'L', 84, 108, 108, { fixed: true, arm: 36, note: '7 × 9 ft' }],
+  ['column', 'Column / post', 'structure', 'column', 'rect', 8, 8, 108, { fixed: true }],
+
   // Heat
   ['fireplace', 'Fireplace', 'heat', 'fireplace', 'rect', 60, 18, 48, { fixed: true, heat: true }],
   ['radiator', 'Radiator', 'heat', 'radiator', 'rect', 36, 6, 24, { fixed: true, heat: true }],
@@ -116,6 +122,7 @@ export const CATALOG: CatalogEntry[] = rows.map(([id, name, category, kind, shap
 
 export const CATALOG_GROUPS: { title: string; categories: Category[] }[] = [
   { title: 'Holiday', categories: ['tree'] },
+  { title: 'Stairs & structure', categories: ['structure'] },
   { title: 'Tables', categories: ['table'] },
   { title: 'Seating', categories: ['seating', 'chair'] },
   { title: 'Storage', categories: ['storage'] },

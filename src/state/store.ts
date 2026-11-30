@@ -10,6 +10,7 @@ export type Selection =
   | { kind: 'wall'; id: string }
   | { kind: 'opening'; id: string }
   | { kind: 'vertex'; id: string }
+  | { kind: 'zone'; id: string }
   | null;
 export type Sheet = null | 'account' | 'catalog' | 'swap' | 'layouts' | 'custom' | 'compare' | 'export' | 'calibrate' | 'warnings' | 'help';
 
@@ -181,6 +182,7 @@ function validSel(doc: Doc, sel: Selection): Selection {
   if (sel.kind === 'item') return activeLayout(doc).items.some((i) => i.id === sel.id) ? sel : null;
   if (sel.kind === 'wall') return doc.plan.walls.some((w) => w.id === sel.id) ? sel : null;
   if (sel.kind === 'opening') return doc.plan.openings.some((o) => o.id === sel.id) ? sel : null;
+  if (sel.kind === 'zone') return doc.plan.zones.some((z) => z.id === sel.id) ? sel : null;
   return doc.plan.vertices.some((v) => v.id === sel.id) ? sel : null;
 }
 

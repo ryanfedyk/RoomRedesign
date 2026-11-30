@@ -5,7 +5,9 @@ import { Inspector } from './components/Inspector';
 import { Sheets } from './components/Sheets';
 import { Icon } from './components/Icons';
 import { allWarnings } from './model/clearance';
-import { deleteItem, duplicateItem, rotateBy } from './state/actions';
+import { deleteItem, duplicateItem, rotateBy, viewCenter } from './state/actions';
+import { uid } from './model/id';
+import { planBounds } from './model/geometry';
 import type { Tool } from './state/store';
 import { useCloud } from './cloud/cloud';
 
@@ -52,6 +54,20 @@ export default function App() {
   }, []);
 
   const setTool = (tool: Tool) => setUI({ tool, selection: null, points: [], drawing: false, drawFrom: null, ghost: null });
+
+  const addZone = () => {
+    // centre of the screen, kept inside the house so the label never lands off the plan
+    const v = viewCenter();
+    const b = planBounds(doc.plan);
+    const m = 40;
+    const c = { x: Math.min(b.maxX - m, Math.max(b.minX + m, v.x)), y: Math.min(b.maxY - m, Math.max(b.minY + m, v.y)) };
+    const id = uid('z');
+    change((d) => {
+      d.plan.zones.push({ id, name: 'New room', x: c.x, y: c.y });
+    });
+    setUI({ selection: { kind: 'zone', id } });
+    setTimeout(() => (document.getElementById('zone-name') as HTMLInputElement | null)?.select(), 50);
+  };
 
   const fit = () => {
     const el = document.querySelector('[data-plan-canvas]') as HTMLElement | null;
@@ -131,10 +147,13 @@ export default function App() {
                 <button className="btn small" onClick={() => setUI({ drawing: true, drawFrom: null, selection: null })}>
                   Draw walls
                 </button>
+                <button className="btn small" onClick={addZone}>
+                  Add room label
+                </button>
                 <button className="btn small" onClick={() => setUI({ tool: 'calibrate', points: [], selection: null })}>
                   <Icon.ruler size={16} /> Set scale
                 </button>
-                <span className="hint">Tap a wall, door or window to edit it.</span>
+                <span className="hint">Tap a wall, door, window or room name to edit it.</span>
               </>
             )}
           </div>
