@@ -60,7 +60,7 @@ async function run(name, ctxOpts) {
   await drag(page, from, to);
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/${name}-j1-tree-near-fire.png` });
-  let pill = await page.locator('.pill').innerText();
+  let pill = await page.locator('.pill.warn, .pill.ok').innerText();
   assert(/to check/.test(pill), `warns when the tree is near the fireplace (${pill.trim()})`);
   // move the couch toward the dining area, then put the tree in the corner by the patio door
   its = await items(page);
@@ -118,9 +118,9 @@ async function run(name, ctxOpts) {
   await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/${name}-walls.png` });
   await page.getByRole('button', { name: 'Measure' }).click();
-  let mp = await toScreen(page, 3 * IN, 100 * IN);
+  let mp = await toScreen(page, 3 * IN, 200 * IN);
   await page.mouse.click(mp.x, mp.y);
-  mp = await toScreen(page, 517 * IN, 100 * IN);
+  mp = await toScreen(page, 517 * IN, 200 * IN);
   await page.mouse.click(mp.x, mp.y);
   await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/${name}-measure.png` });

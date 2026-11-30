@@ -374,3 +374,73 @@ export function scaleEverything(d: Doc, k: number) {
 }
 
 export { localToWorld };
+
+// ---------- several pieces at once ----------
+
+/** All items moved together with the picked ones (their groups included). */
+export function withGroups(items: Item[], ids: string[]): Item[] {
+  const out = new Map<string, Item>();
+  for (const id of ids) for (const m of groupMembers(items, id)) out.set(m.id, m);
+  return [...out.values()];
+}
+
+export function rotateMany(ids: string[], deg: number) {
+  S().change((d) => {
+    const lay = activeLayout(d);
+    const members = withGroups(lay.items, ids).filter((m) => !m.fixed);
+    if (!members.length) return;
+    const bb = bbox(members.flatMap((m) => itemPieces(m).flat()));
+    const c = { x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 };
+    for (const m of members) {
+      const p = add(c, rot(sub(m, c), deg));
+      m.x = p.x;
+      m.y = p.y;
+      m.rotation = normAngle(m.rotation + deg);
+    }
+  });
+}
+
+export function deleteMany(ids: string[]) {
+  S().change((d) => {
+    const lay = activeLayout(d);
+    const drop = new Set(withGroups(lay.items, ids).map((m) => m.id));
+    lay.items = lay.items.filter((i) => !drop.has(i.id));
+  });
+  S().setUI({ selection: null, multi: [], ghost: null });
+}
+
+export function duplicateMany(ids: string[]) {
+  const items = activeLayout(S().doc).items;
+  const members = withGroups(items, ids);
+  const off = 24 * IN;
+  const gmap = new Map<string, string>();
+  const copies = members.map((m) => {
+    let g: string | undefined;
+    if (m.groupId) {
+      if (!gmap.has(m.groupId)) gmap.set(m.groupId, uid('grp'));
+      g = gmap.get(m.groupId);
+    }
+    return { ...m, id: uid('it'), x: m.x + off, y: m.y + off, groupId: g, fixed: false };
+  });
+  S().change((d) => {
+    activeLayout(d).items.push(...copies);
+  });
+  const newIds = copies.map((c) => c.id);
+  S().setUI({ selection: { kind: 'item', id: newIds[0] }, multi: newIds });
+}
+
+/** Keep the picked pieces together from now on (one tap selects them all). */
+export function groupMany(ids: string[]) {
+  const gid = uid('grp');
+  S().change((d) => {
+    const lay = activeLayout(d);
+    for (const m of withGroups(lay.items, ids)) m.groupId = gid;
+  });
+}
+
+export function setFixedMany(ids: string[], fixed: boolean) {
+  S().change((d) => {
+    const lay = activeLayout(d);
+    for (const m of withGroups(lay.items, ids)) m.fixed = fixed;
+  });
+}

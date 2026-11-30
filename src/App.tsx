@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { activeLayout, useStore } from './state/store';
+import { activeLayout, pickedIds, useStore } from './state/store';
 import { PlanCanvas, fitView } from './components/PlanCanvas';
 import { Inspector } from './components/Inspector';
 import { Sheets } from './components/Sheets';
 import { Icon } from './components/Icons';
 import { allWarnings } from './model/clearance';
-import { deleteItem, duplicateItem, rotateBy, viewCenter } from './state/actions';
+import { deleteItem, deleteMany, duplicateItem, rotateBy, viewCenter } from './state/actions';
 import { uid } from './model/id';
 import { planBounds } from './model/geometry';
 import type { Tool } from './state/store';
@@ -39,21 +39,23 @@ export default function App() {
         st.redo();
       } else if (sel?.kind === 'item' && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.preventDefault();
-        deleteItem(sel.id);
+        const ids = pickedIds(st.ui);
+        if (ids.length > 1) deleteMany(ids);
+        else deleteItem(sel.id);
       } else if (sel?.kind === 'item' && mod && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         duplicateItem(sel.id);
       } else if (sel?.kind === 'item' && e.key.toLowerCase() === 'r') {
         rotateBy(sel.id, e.shiftKey ? -15 : 15);
       } else if (e.key === 'Escape') {
-        st.setUI({ selection: null, ghost: null, points: [], drawing: false, drawFrom: null });
+        st.setUI({ selection: null, multi: [], multiMode: false, ghost: null, points: [], drawing: false, drawFrom: null });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const setTool = (tool: Tool) => setUI({ tool, selection: null, points: [], drawing: false, drawFrom: null, ghost: null });
+  const setTool = (tool: Tool) => setUI({ tool, multi: [], multiMode: false, selection: null, points: [], drawing: false, drawFrom: null, ghost: null });
 
   const addZone = () => {
     // centre of the screen, kept inside the house so the label never lands off the plan
@@ -133,11 +135,27 @@ export default function App() {
           </button>
         </div>
 
+        {ui.tool === 'select' ? (
+          ui.multiMode ? (
+            <div className="float top-left mode-bar">
+              <span>Tap pieces, or drag a box around them</span>
+              <button className="btn primary small" onClick={() => setUI({ multiMode: false })}>
+                Done
+              </button>
+            </div>
+          ) : ui.selection ? null : (
+            <div className="float top-left">
+              <button className="pill neutral" onClick={() => setUI({ multiMode: true })}>
+                <Icon.multi size={16} /> Select several
+              </button>
+            </div>
+          )
+        ) : null}
         {ui.tool === 'walls' ? (
           <div className="float top-left mode-bar">
             {ui.drawing ? (
               <>
-                <span>Tap to place corners. Tap an existing corner to close.</span>
+                <span>Tap to place corners</span>
                 <button className="btn primary small" onClick={() => setUI({ drawing: false, drawFrom: null })}>
                   Done
                 </button>
@@ -160,7 +178,7 @@ export default function App() {
         ) : null}
         {ui.tool === 'measure' || ui.tool === 'calibrate' ? (
           <div className="float top-left mode-bar">
-            <span>{ui.tool === 'measure' ? 'Tap two points, or drag, to measure.' : 'Tap both ends of something you have measured, like a doorway.'}</span>
+            <span>{ui.tool === 'measure' ? 'Tap two points to measure' : 'Tap both ends of a doorway or wall you measured'}</span>
             {ui.points.length ? (
               <button className="btn small" onClick={() => setUI({ points: [] })}>
                 Clear

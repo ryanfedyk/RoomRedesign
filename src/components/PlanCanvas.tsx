@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activeLayout, groupMembers, useStore, type View } from '../state/store';
+import { activeLayout, groupMembers, pickedIds, useStore, type View } from '../state/store';
 import { PlanDrawing, WarningMarks, SELECT, GOOD, FLOOR } from './PlanDrawing';
 import { allWarnings } from '../model/clearance';
 import type { Item, Plan, Vec } from '../model/types';
 import { add, bbox, dist, itemPieces, localToWorld, normAngle, planBounds, rot, sub, wallEnds, worldToLocal, type Poly } from '../model/geometry';
-import { clampOpening, rotateBy } from '../state/actions';
+import { clampOpening, rotateBy, withGroups } from '../state/actions';
 import { fmtLen, IN } from '../model/units';
 import { uid } from '../model/id';
 import { isCountertop, isFloorLayer, isWorksurface } from '../model/catalog';
 
 type Drag =
   | { type: 'pan'; start: Vec; view: View; moved: boolean; tapTarget: 'background' | 'wall-draw' | 'point'; wallId?: string }
-  | { type: 'item'; start: Vec; orig: { id: string; x: number; y: number }[]; primary: string; moved: boolean }
+  | { type: 'item'; start: Vec; orig: { id: string; x: number; y: number }[]; primary: string; moved: boolean; removeOnTap?: string }
+  | { type: 'box'; start: Vec; moved: boolean }
   | { type: 'rotate'; id: string; center: Vec; startAngle: number; base: number; applied: number }
   | { type: 'resize'; id: string }
   | { type: 'vertex'; id: string; moved: boolean }
@@ -28,7 +29,7 @@ export function fitView(plan: Plan, w: number, h: number, pad = 40): View {
   const scale = Math.min((w - pad * 2) / (b.w || 1), (h - pad * 2) / (b.h || 1));
   const portrait = h > w * 1.2;
   // on a tall phone screen, keep the plan near the top so the edit panel has room below it
-  const y = portrait ? b.minY - (pad + 56) / scale : b.minY - (h / scale - b.h) / 2;
+  const y = portrait ? b.minY - (pad + 80) / scale : b.minY - (h / scale - b.h) / 2;
   return { scale, x: b.minX - (w / scale - b.w) / 2, y };
 }
 
@@ -41,6 +42,7 @@ export function PlanCanvas() {
   const drag = useRef<Drag>(null);
   const pointers = useRef(new Map<number, Vec>());
   const fitted = useRef(false);
+  const [box, setBox] = useState<{ a: Vec; b: Vec } | null>(null);
 
   const layout = activeLayout(doc);
   const items = layout.items;
@@ -74,6 +76,7 @@ export function PlanCanvas() {
       const svg = ref.current;
       if (!panel || !svg) return;
       const st = useStore.getState();
+      if (st.ui.multiMode || pickedIds(st.ui).length > 1) return; // don't jump around while picking several
       const it = activeLayout(st.doc).items.find((i) => i.id === selId);
       if (!it) return;
       const pr = panel.getBoundingClientRect();
@@ -125,13 +128,15 @@ export function PlanCanvas() {
     return () => el.removeEventListener('wheel', onWheel);
   }, [setUI]);
 
+  const picked = pickedIds(ui);
+  const pickedKey = picked.join(',');
   const selectedIds = useMemo(() => {
     const s = new Set<string>();
     if (!selection) return s;
-    if (selection.kind === 'item') groupMembers(items, selection.id).forEach((m) => s.add(m.id));
+    if (selection.kind === 'item') withGroups(items, pickedKey.split(',')).forEach((m) => s.add(m.id));
     else s.add(selection.id);
     return s;
-  }, [selection, items]);
+  }, [selection, items, pickedKey]);
 
   const snapPoint = useCallback(
     (p: Vec): Vec => {
@@ -202,17 +207,32 @@ export function PlanCanvas() {
       if (hit === 'item') {
         const it = items.find((i) => i.id === hid);
         if (!it) return;
-        setUI({ selection: { kind: 'item', id: hid }, ghost: null });
-        if (it.fixed) {
-          drag.current = { type: 'pan', start: { x: e.clientX, y: e.clientY }, view: st.ui.view, moved: false, tapTarget: 'point' };
-          drag.current = { ...drag.current, tapTarget: 'background' };
-          // tapping a fixed item should keep it selected, so mark as not a deselect
+        const before = pickedIds(st.ui);
+        const adding = st.ui.multiMode || e.shiftKey || e.metaKey || e.ctrlKey;
+        let set: string[];
+        let removeOnTap: string | undefined;
+        if (adding) {
+          if (before.includes(hid)) {
+            set = before;
+            removeOnTap = hid; // a tap (no drag) on a picked piece un-picks it
+          } else set = [...before, hid];
+        } else set = before.length > 1 && before.includes(hid) ? before : [hid];
+        setUI({ selection: { kind: 'item', id: hid }, multi: set.length > 1 ? set : [], ghost: null });
+        const movable = withGroups(items, set).filter((m) => !m.fixed);
+        const primary = it.fixed ? movable[0] : it;
+        if (!primary) {
+          // only locked pieces picked: a tap just selects
+          drag.current = { type: 'pan', start: { x: e.clientX, y: e.clientY }, view: st.ui.view, moved: false, tapTarget: 'background' };
           (drag.current as { keepSel?: boolean }).keepSel = true;
+          if (removeOnTap) (drag.current as { removeOnTap?: string }).removeOnTap = removeOnTap;
           return;
         }
         st.begin();
-        const members = groupMembers(items, hid);
-        drag.current = { type: 'item', start: w, orig: members.map((m) => ({ id: m.id, x: m.x, y: m.y })), primary: hid, moved: false };
+        drag.current = { type: 'item', start: w, orig: movable.map((m) => ({ id: m.id, x: m.x, y: m.y })), primary: primary.id, moved: false, removeOnTap };
+        return;
+      }
+      if (st.ui.multiMode || e.shiftKey) {
+        drag.current = { type: 'box', start: w, moved: false };
         return;
       }
       drag.current = { type: 'pan', start: { x: e.clientX, y: e.clientY }, view: st.ui.view, moved: false, tapTarget: 'background' };
@@ -290,6 +310,12 @@ export function PlanCanvas() {
       }
       d.moved = true;
       setUI({ view: { ...d.view, x: d.view.x - dx / d.view.scale, y: d.view.y - dy / d.view.scale } });
+      return;
+    }
+    if (d.type === 'box') {
+      if (!d.moved && Math.hypot(w.x - d.start.x, w.y - d.start.y) * st.ui.view.scale < 5) return;
+      d.moved = true;
+      setBox({ a: d.start, b: w });
       return;
     }
     if (d.type === 'item') {
@@ -401,6 +427,29 @@ export function PlanCanvas() {
     }
     drag.current = null;
     if (!d) return;
+    const unpick = (id: string) => {
+      const rest = pickedIds(st.ui).filter((x) => x !== id);
+      setUI({ selection: rest.length ? { kind: 'item', id: rest[rest.length - 1] } : null, multi: rest.length > 1 ? rest : [] });
+    };
+    if (d.type === 'box') {
+      setBox(null);
+      if (!d.moved) {
+        setUI({ selection: null, multi: [], ghost: null });
+        return;
+      }
+      const end = toWorld(e.clientX, e.clientY);
+      const x0 = Math.min(d.start.x, end.x), x1 = Math.max(d.start.x, end.x);
+      const y0 = Math.min(d.start.y, end.y), y1 = Math.max(d.start.y, end.y);
+      const inside = items.filter((it) => it.category !== 'rug' && it.x >= x0 && it.x <= x1 && it.y >= y0 && it.y <= y1).map((it) => it.id);
+      const set = [...new Set([...pickedIds(st.ui), ...inside])];
+      if (set.length) setUI({ selection: { kind: 'item', id: set[set.length - 1] }, multi: set.length > 1 ? set : [], ghost: null });
+      return;
+    }
+    if (d.type === 'item' && !d.moved && d.removeOnTap) {
+      st.end();
+      unpick(d.removeOnTap);
+      return;
+    }
     if (d.type === 'pan') {
       if (d.moved) return;
       const w = toWorld(e.clientX, e.clientY);
@@ -415,8 +464,13 @@ export function PlanCanvas() {
         addWallPoint(w);
         return;
       }
+      const ro = (d as { removeOnTap?: string }).removeOnTap;
+      if (ro) {
+        unpick(ro);
+        return;
+      }
       if ((d as { keepSel?: boolean }).keepSel) return;
-      setUI({ selection: null, ghost: null });
+      setUI({ selection: null, multi: [], ghost: null });
       return;
     }
     if (d.type === 'rotate' || d.type === 'resize' || d.type === 'vertex' || d.type === 'wall' || d.type === 'opening' || d.type === 'item' || d.type === 'zone') {
@@ -456,7 +510,7 @@ export function PlanCanvas() {
   const handleR = 9 * px;
 
   let handles: JSX.Element | null = null;
-  if (selItem && tool === 'select') {
+  if (selItem && tool === 'select' && picked.length === 1 && !ui.multiMode) {
     const members = groupMembers(items, selItem.id);
     const grouped = members.length > 1;
     const all = members.flatMap((m) => itemPieces(m).flat());
@@ -493,6 +547,16 @@ export function PlanCanvas() {
         ) : null}
       </g>
     );
+  }
+
+  if (tool === 'select' && picked.length > 1) {
+    const all = items.filter((i) => selectedIds.has(i.id)).flatMap((m) => itemPieces(m).flat());
+    if (all.length) {
+      const bb = bbox(all);
+      handles = (
+        <rect x={bb.minX - 6 * px} y={bb.minY - 6 * px} width={bb.w + 12 * px} height={bb.h + 12 * px} fill="none" stroke={SELECT} strokeWidth={px * 1.5} strokeDasharray={`${px * 6} ${px * 4}`} pointerEvents="none" />
+      );
+    }
   }
 
   const ghost = ui.ghost ? (
@@ -644,6 +708,20 @@ export function PlanCanvas() {
       {handles}
       {wallHandles}
       {measure}
+      {box ? (
+        <rect
+          x={Math.min(box.a.x, box.b.x)}
+          y={Math.min(box.a.y, box.b.y)}
+          width={Math.abs(box.b.x - box.a.x)}
+          height={Math.abs(box.b.y - box.a.y)}
+          fill={SELECT}
+          fillOpacity={0.08}
+          stroke={SELECT}
+          strokeWidth={px * 1.5}
+          strokeDasharray={`${px * 6} ${px * 4}`}
+          pointerEvents="none"
+        />
+      ) : null}
     </svg>
   );
 }

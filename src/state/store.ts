@@ -39,6 +39,10 @@ export interface UIState {
   view: View;
   toast: string | null;
   snapAngles: boolean;
+  /** Every item picked when several are selected (includes selection.id). */
+  multi: string[];
+  /** "Select several" mode: taps add or remove pieces, dragging empty floor draws a box. */
+  multiMode: boolean;
 }
 
 interface Store {
@@ -112,6 +116,8 @@ export const useStore = create<Store>((set, get) => ({
     view: { x: -60, y: -60, scale: 0.6 },
     toast: null,
     snapAngles: true,
+    multi: [],
+    multiMode: false,
   },
   change: (fn) => {
     const prev = get().doc;
@@ -187,6 +193,13 @@ function validSel(doc: Doc, sel: Selection): Selection {
 }
 
 // ---------- selectors & helpers ----------
+
+/** Ids of the picked items (one or several). Stale multi lists are ignored if they don't include the primary. */
+export function pickedIds(ui: UIState): string[] {
+  const sel = ui.selection;
+  if (!sel || sel.kind !== 'item') return [];
+  return ui.multi.length > 1 && ui.multi.includes(sel.id) ? ui.multi : [sel.id];
+}
 
 export const isGestureActive = () => gestureBase !== null;
 
