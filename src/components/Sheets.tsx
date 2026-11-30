@@ -584,6 +584,7 @@ function HelpSheet() {
       </ol>
       <h3>Tips</h3>
       <ul>
+        <li>To move several pieces together, tap <b>Select several</b> (or <b>Select more</b> on a selected piece) and tap each piece, or drag a box around them. On a laptop you can also Shift-click or Shift-drag.</li>
         <li>Drag the round handle to rotate (snaps to 15°). Drag the square handle to resize.</li>
         <li>Pinch or scroll to zoom; drag empty floor to pan.</li>
         <li><b>Walls</b> mode edits walls, doors and windows, and room names: tap a name to rename or move it, or <b>Add room label</b>. <b>Measure</b> shows the distance between two taps.</li>

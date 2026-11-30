@@ -19,12 +19,41 @@ async function items(page) {
 }
 async function drag(page, from, to) {
   await page.waitForTimeout(250); // let the view settle (it pans to keep the selection visible)
+  if (from.world && to.world) await showBoth(page, from, to);
   if (from.world) from = await toScreen(page, from.x, from.y);
   if (to.world) to = await toScreen(page, to.x, to.y);
+  if (process.env.E2E_DEBUG) {
+    const hit = await page.evaluate(([x, y]) => {
+      const e = document.elementFromPoint(x, y);
+      const s = window.__roomStore.getState();
+      return { el: e ? e.tagName + ' ' + (e.getAttribute('class') || '') + ' ' + (e.getAttribute('data-id') || '') : null, view: s.ui.view, sel: s.ui.selection, toast: s.ui.toast };
+    }, [from.x, from.y]);
+    console.log('    drag from', Math.round(from.x), Math.round(from.y), 'to', Math.round(to.x), Math.round(to.y), JSON.stringify(hit));
+  }
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
   await page.mouse.up();
+}
+// Like a person would: scroll the plan so both ends of a drag are on screen, clear of the bars and panel.
+async function showBoth(page, a, b) {
+  await page.evaluate(([a, b]) => {
+    const st = window.__roomStore.getState();
+    const v = st.ui.view;
+    const r = document.querySelector('[data-plan-canvas]').getBoundingClientRect();
+    const panel = document.querySelector('.inspector');
+    const pr = panel ? panel.getBoundingClientRect() : null;
+    const bottom = pr && pr.left - r.left < 40 ? pr.top : r.bottom;
+    const top = r.top + 70; // room for the mode bar and messages
+    const sy = (y) => r.top + (y - v.y) * v.scale;
+    const lo = Math.min(sy(a.y), sy(b.y));
+    const hi = Math.max(sy(a.y), sy(b.y));
+    if (lo >= top && hi <= bottom - 30) return;
+    const mid = (lo + hi) / 2;
+    const target = (top + bottom - 30) / 2;
+    st.setUI({ view: { ...v, y: v.y + (mid - target) / v.scale } });
+  }, [a, b]);
+  await page.waitForTimeout(50);
 }
 const W = (x, y) => ({ x, y, world: true });
 function assert(c, msg) {
@@ -60,7 +89,7 @@ async function run(name, ctxOpts) {
   await drag(page, from, to);
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/${name}-j1-tree-near-fire.png` });
-  let pill = await page.locator('.pill').innerText();
+  let pill = await page.locator('.pill.warn, .pill.ok').innerText();
   assert(/to check/.test(pill), `warns when the tree is near the fireplace (${pill.trim()})`);
   // move the couch toward the dining area, then put the tree in the corner by the patio door
   its = await items(page);
@@ -118,9 +147,9 @@ async function run(name, ctxOpts) {
   await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/${name}-walls.png` });
   await page.getByRole('button', { name: 'Measure' }).click();
-  let mp = await toScreen(page, 3 * IN, 100 * IN);
+  let mp = await toScreen(page, 3 * IN, 200 * IN);
   await page.mouse.click(mp.x, mp.y);
-  mp = await toScreen(page, 517 * IN, 100 * IN);
+  mp = await toScreen(page, 517 * IN, 200 * IN);
   await page.mouse.click(mp.x, mp.y);
   await page.waitForTimeout(100);
   await page.screenshot({ path: `${OUT}/${name}-measure.png` });

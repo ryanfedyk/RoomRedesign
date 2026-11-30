@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { activeLayout, groupMembers, useStore } from '../state/store';
+import { activeLayout, groupMembers, pickedIds, useStore } from '../state/store';
 import {
   addOpening,
   chairsOf,
@@ -14,6 +14,12 @@ import {
   splitWall,
   swapItem,
   ungroup,
+  rotateMany,
+  deleteMany,
+  duplicateMany,
+  groupMany,
+  setFixedMany,
+  withGroups,
   updateItem,
   updateOpening,
 } from '../state/actions';
@@ -29,7 +35,10 @@ import type { Item } from '../model/types';
 export function Inspector() {
   const sel = useStore((s) => s.ui.selection);
   const tool = useStore((s) => s.ui.tool);
+  const ui = useStore((s) => s.ui);
   if (!sel) return null;
+  const picked = pickedIds(ui);
+  if (sel.kind === 'item' && tool === 'select' && picked.length > 1) return <MultiPanel ids={picked} />;
   if (sel.kind === 'item' && tool === 'select') return <ItemPanel id={sel.id} />;
   if (sel.kind === 'wall' && tool === 'walls') return <WallPanel id={sel.id} />;
   if (sel.kind === 'opening' && tool === 'walls') return <OpeningPanel id={sel.id} />;
@@ -119,6 +128,9 @@ function ItemPanel({ id }: { id: string }) {
         ) : null}
         <button className="btn" onClick={() => duplicateItem(id)}>
           <Icon.copy size={18} /> Duplicate
+        </button>
+        <button className="btn" onClick={() => setUI({ multiMode: true })}>
+          <Icon.multi size={18} /> Select more
         </button>
         <button className="btn" onClick={() => updateItem(id, { fixed: !it.fixed })}>
           {it.fixed ? <Icon.unlock size={18} /> : <Icon.lock size={18} />} {it.fixed ? 'Unlock' : 'Lock'}
@@ -345,6 +357,47 @@ function ZonePanel({ id }: { id: string }) {
           }}
         >
           <Icon.trash size={18} /> Delete label
+        </button>
+      </div>
+    </Panel>
+  );
+}
+
+function MultiPanel({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc);
+  const items = activeLayout(doc).items;
+  const all = withGroups(items, ids);
+  const locked = all.filter((m) => m.fixed).length;
+  const names = ids.map((id) => items.find((i) => i.id === id)?.name).filter(Boolean) as string[];
+  const preview = names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
+  const groupIds = new Set(all.map((m) => m.groupId ?? m.id));
+  return (
+    <Panel title={`${ids.length} pieces selected`} sub={preview}>
+      <p className="hint">Drag any of them to move them all.{locked ? ` ${locked} locked piece${locked > 1 ? 's stay' : ' stays'} put.` : ''}</p>
+      <div className="actions">
+        <button className="btn" aria-label="Rotate all left 15°" onClick={() => rotateMany(ids, -15)}>
+          <Icon.rotL size={18} /> 15°
+        </button>
+        <button className="btn" aria-label="Rotate all right 90°" onClick={() => rotateMany(ids, 90)}>
+          <Icon.rotR size={18} /> 90°
+        </button>
+        <button className="btn" onClick={() => duplicateMany(ids)}>
+          <Icon.copy size={18} /> Duplicate
+        </button>
+        {groupIds.size > 1 ? (
+          <button className="btn" onClick={() => groupMany(ids)}>
+            Group
+          </button>
+        ) : (
+          <button className="btn" onClick={() => ungroup(ids[0])}>
+            Ungroup
+          </button>
+        )}
+        <button className="btn" onClick={() => setFixedMany(ids, locked < all.length)}>
+          {locked < all.length ? <Icon.lock size={18} /> : <Icon.unlock size={18} />} {locked < all.length ? 'Lock' : 'Unlock'}
+        </button>
+        <button className="btn danger" onClick={() => deleteMany(ids)}>
+          <Icon.trash size={18} /> Delete
         </button>
       </div>
     </Panel>
