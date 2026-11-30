@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activeLayout, groupMembers, pickedIds, useStore, type View } from '../state/store';
+import { activeLayout, groupMembers, isGestureActive, pickedIds, useStore, type View } from '../state/store';
 import { PlanDrawing, WarningMarks, SELECT, GOOD, FLOOR } from './PlanDrawing';
 import { allWarnings } from '../model/clearance';
 import type { Item, Plan, Vec } from '../model/types';
@@ -68,16 +68,17 @@ export function PlanCanvas() {
   }, [setUI]);
 
   // Keep the selected piece visible above or beside the edit panel.
+  // Never while a finger or mouse is down: moving the view mid-drag would throw the piece off.
   const selId = selection?.kind === 'item' ? selection.id : null;
-  useEffect(() => {
-    if (!selId) return;
-    const raf = requestAnimationFrame(() => {
+  const panIntoView = useCallback(() => {
+    requestAnimationFrame(() => {
       const panel = document.querySelector('.inspector') as HTMLElement | null;
       const svg = ref.current;
-      if (!panel || !svg) return;
       const st = useStore.getState();
+      const id = st.ui.selection?.kind === 'item' ? st.ui.selection.id : null;
+      if (!panel || !svg || !id || pointers.current.size > 0 || isGestureActive()) return;
       if (st.ui.multiMode || pickedIds(st.ui).length > 1) return; // don't jump around while picking several
-      const it = activeLayout(st.doc).items.find((i) => i.id === selId);
+      const it = activeLayout(st.doc).items.find((i) => i.id === id);
       if (!it) return;
       const pr = panel.getBoundingClientRect();
       const cr = svg.getBoundingClientRect();
@@ -96,8 +97,10 @@ export function PlanCanvas() {
         setUI({ view: { ...v, x: v.x + (sx - targetX) / v.scale } });
       }
     });
-    return () => cancelAnimationFrame(raf);
-  }, [selId, setUI]);
+  }, [setUI]);
+  useEffect(() => {
+    if (selId) panIntoView();
+  }, [selId, panIntoView]);
 
   const toWorld = useCallback(
     (clientX: number, clientY: number): Vec => {
@@ -469,13 +472,17 @@ export function PlanCanvas() {
         unpick(ro);
         return;
       }
-      if ((d as { keepSel?: boolean }).keepSel) return;
+      if ((d as { keepSel?: boolean }).keepSel) {
+        panIntoView();
+        return;
+      }
       setUI({ selection: null, multi: [], ghost: null });
       return;
     }
     if (d.type === 'rotate' || d.type === 'resize' || d.type === 'vertex' || d.type === 'wall' || d.type === 'opening' || d.type === 'item' || d.type === 'zone') {
       st.end();
     }
+    if (d.type === 'item') panIntoView();
   };
 
   function addWallPoint(w: Vec) {
