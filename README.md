@@ -32,9 +32,16 @@ npm run build && npx vite preview --port 4173 &
 node tests/e2e/journeys.cjs
 ```
 
+## Saving
+
+Plans always save in the browser on the device. With a Firebase config in `src/cloud/config.ts`, a cloud button appears: sign in with Google and the plan syncs across devices (newest copy wins, works offline). Data lives in one Firestore document per user under `roomRedesign/{uid}`; `firestore.rules` holds the access rules (paste the `roomRedesign` block into an existing project's rules). Firebase must allow Google sign-in and list the site's domain under Authentication → Authorized domains.
+
+Sync is tested against the Firebase emulators with `tests/e2e/cloud-sync.cjs` (instructions at the top of that file).
+
 ## How it's organised
 
 - `src/model/` pure logic, no UI: plan format (`types.ts`), geometry, clearance rules, catalog, chair arrangement, layout diff, units, sample home.
+- `src/cloud/` optional Firebase sign-in and sync, loaded only when configured.
 - `src/state/` Zustand store with undo history and autosave, plus editing actions.
 - `src/components/` the SVG plan canvas, inspector panel and sheets.
 

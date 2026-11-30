@@ -123,3 +123,25 @@ describe('compare', () => {
     expect(d.some((c) => c.kind === 'removed' && c.text.includes('Armchair'))).toBe(true);
   });
 });
+
+import { chooseOnSignIn, shouldApplyRemote } from '../src/cloud/merge';
+
+describe('cloud sync decisions', () => {
+  const local = (updatedAt?: number) => ({ ...sampleDoc(), updatedAt });
+  it('uploads when the cloud is empty', () => {
+    expect(chooseOnSignIn(local(5), null)).toBe('push');
+  });
+  it('a device that never edited takes the cloud copy', () => {
+    expect(chooseOnSignIn(local(undefined), { doc: local(3), updatedAt: 3, clientId: 'x' })).toBe('pull');
+  });
+  it('the newer copy wins', () => {
+    expect(chooseOnSignIn(local(10), { doc: local(3), updatedAt: 3, clientId: 'x' })).toBe('push');
+    expect(chooseOnSignIn(local(3), { doc: local(10), updatedAt: 10, clientId: 'x' })).toBe('pull');
+    expect(chooseOnSignIn(local(7), { doc: local(7), updatedAt: 7, clientId: 'x' })).toBe('same');
+  });
+  it('ignores its own echoes and older remote changes', () => {
+    expect(shouldApplyRemote(local(5), { doc: local(9), updatedAt: 9, clientId: 'me' }, 'me')).toBe(false);
+    expect(shouldApplyRemote(local(5), { doc: local(4), updatedAt: 4, clientId: 'other' }, 'me')).toBe(false);
+    expect(shouldApplyRemote(local(5), { doc: local(9), updatedAt: 9, clientId: 'other' }, 'me')).toBe(true);
+  });
+});

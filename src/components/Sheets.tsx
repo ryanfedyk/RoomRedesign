@@ -11,6 +11,7 @@ import { diffLayouts } from '../model/compare';
 import { dist, planBounds } from '../model/geometry';
 import type { Item, Shape } from '../model/types';
 import { sampleDoc } from '../model/sample';
+import { signIn, signOut, useCloud } from '../cloud/cloud';
 
 function Sheet({ title, children, wide, onClose }: { title: string; children: React.ReactNode; wide?: boolean; onClose?: () => void }) {
   const setUI = useStore((s) => s.setUI);
@@ -56,6 +57,8 @@ export function Sheets() {
       return <WarningsSheet />;
     case 'help':
       return <HelpSheet />;
+    case 'account':
+      return <AccountSheet />;
     default:
       return null;
   }
@@ -584,7 +587,7 @@ function HelpSheet() {
         <li>Drag the round handle to rotate (snaps to 15°). Drag the square handle to resize.</li>
         <li>Pinch or scroll to zoom; drag empty floor to pan.</li>
         <li><b>Walls</b> mode edits walls, doors and windows. <b>Measure</b> shows the distance between two taps.</li>
-        <li>Everything saves automatically in this browser.</li>
+        <li>Everything saves automatically in this browser. Sign in (cloud button at the top) to keep it in the cloud and use it on several devices.</li>
       </ul>
       <h3>Start over</h3>
       {confirm ? (
@@ -602,6 +605,52 @@ function HelpSheet() {
           Reset to the sample home…
         </button>
       )}
+    </Sheet>
+  );
+}
+
+function AccountSheet() {
+  const { available, user, status, error, lastSaved } = useCloud();
+  if (!available) {
+    return (
+      <Sheet title="Saving">
+        <p>Your plans save automatically in this browser on this device.</p>
+        <p className="hint">Cloud saving isn&apos;t set up for this copy of the app yet.</p>
+      </Sheet>
+    );
+  }
+  if (!user) {
+    return (
+      <Sheet title="Save to the cloud">
+        <p>Sign in with Google to keep your plan and layouts safe and see them on your phone and laptop.</p>
+        <p className="hint">Until then, everything saves in this browser only.</p>
+        <button className="btn primary block" onClick={() => void signIn()}>
+          Sign in with Google
+        </button>
+        {error ? <p className="hint">{error}</p> : null}
+      </Sheet>
+    );
+  }
+  const when = lastSaved ? new Date(lastSaved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : null;
+  return (
+    <Sheet title="Cloud saving is on">
+      <p>
+        Signed in as <b>{user.email ?? user.name}</b>. Every change saves automatically and shows up on your other devices.
+      </p>
+      <p className="hint">
+        {status === 'offline'
+          ? 'You are offline. Changes are kept and will upload when you reconnect.'
+          : status === 'error'
+            ? `The last save didn't go through: ${error}`
+            : status === 'saving' || status === 'loading'
+              ? 'Saving…'
+              : when
+                ? `Last saved ${when}.`
+                : 'Up to date.'}
+      </p>
+      <button className="btn block" onClick={() => void signOut()}>
+        Sign out
+      </button>
     </Sheet>
   );
 }

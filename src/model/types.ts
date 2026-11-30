@@ -105,4 +105,6 @@ export interface Doc {
   layouts: Layout[];
   activeLayoutId: string;
   units: Units;
+  /** Last edit time (ms since epoch); used to pick the newer copy when syncing devices. */
+  updatedAt?: number;
 }

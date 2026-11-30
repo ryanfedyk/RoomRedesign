@@ -28,6 +28,8 @@ export const Icon = {
   rotR: P('M20 4v6h-6M19 10a8 8 0 10-2 6'),
   tree: P('M12 2l6 9h-4l5 7H5l5-7H6zM12 18v4'),
   table: P('M3 8h18M5 8v12M19 8v12M3 8l2-3h14l2 3'),
+  cloud: P('M7 18a5 5 0 01-.5-9.97A6 6 0 0118 9a4.5 4.5 0 01-.5 9z'),
+  cloudOff: P('M3 3l18 18M7 18a5 5 0 01-1.6-9.7M10 6.3A6 6 0 0118 9a4.5 4.5 0 012.3 8.2M17 18H7'),
   help: P('M9 9a3 3 0 115 2c-1 1-2 1.5-2 3M12 18h.01'),
   ruler: P('M3 7h18v10H3zM7 7v4M11 7v3M15 7v4M19 7v3'),
 };

@@ -7,6 +7,7 @@ import { Icon } from './components/Icons';
 import { allWarnings } from './model/clearance';
 import { deleteItem, duplicateItem, rotateBy } from './state/actions';
 import type { Tool } from './state/store';
+import { useCloud } from './cloud/cloud';
 
 export default function App() {
   const doc = useStore((s) => s.doc);
@@ -75,6 +76,7 @@ export default function App() {
           <Icon.chevron size={16} />
         </button>
         <div className="top-actions">
+          <CloudButton />
           <button className="icon-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}>
             <Icon.undo />
           </button>
@@ -182,5 +184,27 @@ export default function App() {
       </main>
       <Sheets />
     </div>
+  );
+}
+
+function CloudButton() {
+  const { available, user, status } = useCloud();
+  const setUI = useStore((s) => s.setUI);
+  if (!available) return null;
+  const label = !user
+    ? 'Sign in to save'
+    : status === 'saving' || status === 'loading'
+      ? 'Saving…'
+      : status === 'offline'
+        ? 'Offline'
+        : status === 'error'
+          ? 'Not saved'
+          : 'Saved';
+  const I = status === 'offline' || status === 'error' ? Icon.cloudOff : Icon.cloud;
+  return (
+    <button className={`text-btn cloud ${user ? status : 'signed-out'}`} aria-label={`Cloud: ${label}`} onClick={() => setUI({ sheet: 'account' })}>
+      <I size={18} />
+      <span>{label}</span>
+    </button>
   );
 }

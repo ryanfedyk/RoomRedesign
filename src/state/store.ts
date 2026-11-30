@@ -11,7 +11,7 @@ export type Selection =
   | { kind: 'opening'; id: string }
   | { kind: 'vertex'; id: string }
   | null;
-export type Sheet = null | 'catalog' | 'swap' | 'layouts' | 'custom' | 'compare' | 'export' | 'calibrate' | 'warnings' | 'help';
+export type Sheet = null | 'account' | 'catalog' | 'swap' | 'layouts' | 'custom' | 'compare' | 'export' | 'calibrate' | 'warnings' | 'help';
 
 export interface View {
   x: number; // plan coordinate at the left edge of the screen
@@ -56,6 +56,8 @@ interface Store {
   setUI: (patch: Partial<UIState> | ((u: UIState) => Partial<UIState>)) => void;
   toast: (msg: string) => void;
   replaceDoc: (doc: Doc) => void;
+  /** Load a copy from the cloud (undoable) without restamping it as a new edit. */
+  loadRemote: (doc: Doc) => void;
 }
 
 const STORAGE_KEY = 'roomredesign.doc.v1';
@@ -75,6 +77,9 @@ function loadDoc(): Doc {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** A copy of the doc marked as just edited (a new object, so subscribers see the change). */
+const stamped = (doc: Doc): Doc => ({ ...doc, updatedAt: Math.max(Date.now(), (doc.updatedAt ?? 0) + 1) });
+
 function save(doc: Doc) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -109,8 +114,9 @@ export const useStore = create<Store>((set, get) => ({
   },
   change: (fn) => {
     const prev = get().doc;
-    const next = clone(prev);
-    fn(next);
+    const draft = clone(prev);
+    fn(draft);
+    const next = stamped(draft);
     set((s) => ({ doc: next, past: [...s.past, prev].slice(-HISTORY_LIMIT), future: [] }));
     save(next);
   },
@@ -125,23 +131,24 @@ export const useStore = create<Store>((set, get) => ({
   end: () => {
     const base = gestureBase;
     gestureBase = null;
-    const now = get().doc;
-    if (base && base !== now) {
-      set((s) => ({ past: [...s.past, base].slice(-HISTORY_LIMIT), future: [] }));
+    const cur = get().doc;
+    if (base && base !== cur) {
+      const now = stamped(cur);
+      set((s) => ({ doc: now, past: [...s.past, base].slice(-HISTORY_LIMIT), future: [] }));
       save(now);
     }
   },
   undo: () => {
     const { past, doc, future } = get();
     if (!past.length) return;
-    const prev = past[past.length - 1];
+    const prev = stamped(past[past.length - 1]);
     set((s) => ({ doc: prev, past: past.slice(0, -1), future: [doc, ...future], ui: { ...s.ui, ghost: null, selection: validSel(prev, s.ui.selection) } }));
     save(prev);
   },
   redo: () => {
     const { past, doc, future } = get();
     if (!future.length) return;
-    const next = future[0];
+    const next = stamped(future[0]);
     set((s) => ({ doc: next, past: [...past, doc], future: future.slice(1), ui: { ...s.ui, ghost: null, selection: validSel(next, s.ui.selection) } }));
     save(next);
   },
@@ -151,8 +158,19 @@ export const useStore = create<Store>((set, get) => ({
     set((s) => ({ ui: { ...s.ui, toast: msg } }));
     toastTimer = setTimeout(() => set((s) => ({ ui: { ...s.ui, toast: null } })), 3200);
   },
-  replaceDoc: (doc) => {
+  loadRemote: (doc) => {
     const prev = get().doc;
+    gestureBase = null;
+    set((s) => ({ doc, past: [...s.past, prev].slice(-HISTORY_LIMIT), future: [], ui: { ...s.ui, selection: validSel(doc, s.ui.selection), ghost: null } }));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    } catch {
+      /* storage unavailable */
+    }
+  },
+  replaceDoc: (fresh) => {
+    const prev = get().doc;
+    const doc = stamped(fresh);
     set((s) => ({ doc, past: [...s.past, prev], future: [], ui: { ...s.ui, selection: null, ghost: null } }));
     save(doc);
   },
@@ -167,6 +185,8 @@ function validSel(doc: Doc, sel: Selection): Selection {
 }
 
 // ---------- selectors & helpers ----------
+
+export const isGestureActive = () => gestureBase !== null;
 
 export function activeLayout(doc: Doc): Layout {
   return doc.layouts.find((l) => l.id === doc.activeLayoutId) ?? doc.layouts[0];

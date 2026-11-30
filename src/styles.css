@@ -214,3 +214,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .more-toggle { align-self: flex-start; }
 .panel, .sheet, .toolbar, .topbar { user-select: none; -webkit-user-select: none; }
 .panel input, .sheet input { user-select: text; -webkit-user-select: text; }
+
+.text-btn.cloud.signed-out { color: var(--primary); }
+.text-btn.cloud.error, .text-btn.cloud.offline { color: var(--danger); }
+.text-btn.cloud.saved { color: var(--muted); }
