@@ -5,14 +5,14 @@ import type { FirebaseOptions } from 'firebase/app';
  * (access is controlled by Firestore security rules, see firestore.rules).
  * Leave as null to run without cloud saving. A build can also supply VITE_FIREBASE_CONFIG as JSON.
  */
-// Shared with Ryan's mta-transit-matrix project; Room Redesign uses its own `roomRedesign` collection.
+// Shared with Ryan's Marginalia project; Room Redesign uses its own `roomRedesign` collection.
 const committed: FirebaseOptions | null = {
-  apiKey: 'AIzaSyDwCMctk8dM_juuh_Nkkg10PrJJDk6V-v0',
-  authDomain: 'mta-transit-matrix.firebaseapp.com',
-  projectId: 'mta-transit-matrix',
-  storageBucket: 'mta-transit-matrix.firebasestorage.app',
-  messagingSenderId: '247934513234',
-  appId: '1:247934513234:web:79827b8a636abdc7b0af8b',
+  apiKey: 'AIzaSyAYj0iCaRyRTo7ToqrUzYs-4fCmpLhB9XE',
+  authDomain: 'eastern-rider-511520-d9.firebaseapp.com',
+  projectId: 'eastern-rider-511520-d9',
+  storageBucket: 'eastern-rider-511520-d9.firebasestorage.app',
+  messagingSenderId: '561193017763',
+  appId: '1:561193017763:web:8cdd1b0051623fc8177a16',
 };
 
 function fromEnv(): FirebaseOptions | null {
