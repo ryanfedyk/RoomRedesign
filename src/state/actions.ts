@@ -63,7 +63,8 @@ export function freeSpot(item: Item, at: Vec): Vec {
 }
 
 export function addFromCatalog(e: CatalogEntry) {
-  const proto = itemFromEntry(e, viewCenter());
+  // pieces you add yourself start unlocked so you can drag them into place (scanned built-ins stay locked)
+  const proto = { ...itemFromEntry(e, viewCenter()), fixed: false };
   const item = { ...proto, ...freeSpot(proto, viewCenter()) };
   S().change((d) => {
     activeLayout(d).items.push(item);

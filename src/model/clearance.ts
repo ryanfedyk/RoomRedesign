@@ -10,7 +10,7 @@ import {
   localToWorld,
   type Poly,
 } from './geometry';
-import { isCompanion, isFloorLayer } from './catalog';
+import { isCompanion, isFloorLayer, onSurface } from './catalog';
 
 export const WALKWAY_MIN = 30 * IN;
 /** Gaps narrower than this are treated as "pushed together", not as a walkway. */
@@ -46,7 +46,8 @@ export function overlapWarnings(items: Item[]): PlanWarning[] {
       const a = list[i];
       const b = list[j];
       if (sameGroup(a, b)) continue; // chairs tuck under their own table
-      if (a.fixed && b.fixed) continue; // built-ins (a sink in a counter) are allowed to nest
+      if (a.fixed && b.fixed) continue; // built-ins are allowed to nest
+      if (onSurface(a, b)) continue; // a sink or cooktop sits on an island or counter
       if (piecesOverlap(pieces[i], pieces[j], 1)) {
         out.push({ id: `overlap:${a.id}:${b.id}`, kind: 'overlap', itemIds: [a.id, b.id], message: `${a.name} overlaps ${b.name}` });
       }

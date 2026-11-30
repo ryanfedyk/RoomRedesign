@@ -7,7 +7,7 @@ import { add, bbox, dist, itemPieces, localToWorld, normAngle, planBounds, rot, 
 import { clampOpening, rotateBy } from '../state/actions';
 import { fmtLen, IN } from '../model/units';
 import { uid } from '../model/id';
-import { isFloorLayer } from '../model/catalog';
+import { isCountertop, isFloorLayer, isWorksurface } from '../model/catalog';
 
 type Drag =
   | { type: 'pan'; start: Vec; view: View; moved: boolean; tapTarget: 'background' | 'wall-draw' | 'point'; wallId?: string }
@@ -17,6 +17,7 @@ type Drag =
   | { type: 'vertex'; id: string; moved: boolean }
   | { type: 'wall'; id: string; start: Vec; orig: { id: string; x: number; y: number }[]; moved: boolean }
   | { type: 'opening'; id: string; moved: boolean }
+  | { type: 'zone'; id: string; start: Vec; orig: Vec; moved: boolean }
   | { type: 'pinch'; d0: number; mid0: Vec; view: View }
   | null;
 
@@ -229,6 +230,13 @@ export function PlanCanvas() {
       drag.current = { type: 'vertex', id: hid, moved: false };
       return;
     }
+    if (hit === 'zone') {
+      const z = plan.zones.find((x) => x.id === hid)!;
+      st.begin();
+      setUI({ selection: { kind: 'zone', id: hid } });
+      drag.current = { type: 'zone', id: hid, start: w, orig: { x: z.x, y: z.y }, moved: false };
+      return;
+    }
     if (hit === 'opening') {
       st.begin();
       setUI({ selection: { kind: 'opening', id: hid } });
@@ -361,6 +369,17 @@ export function PlanCanvas() {
       });
       return;
     }
+    if (d.type === 'zone') {
+      const delta = sub(w, d.start);
+      if (!d.moved && Math.hypot(delta.x, delta.y) * st.ui.view.scale < 4) return;
+      d.moved = true;
+      st.live((doc) => {
+        const z = doc.plan.zones.find((x) => x.id === d.id)!;
+        z.x = d.orig.x + delta.x;
+        z.y = d.orig.y + delta.y;
+      });
+      return;
+    }
     if (d.type === 'opening') {
       d.moved = true;
       st.live((doc) => {
@@ -400,7 +419,7 @@ export function PlanCanvas() {
       setUI({ selection: null, ghost: null });
       return;
     }
-    if (d.type === 'rotate' || d.type === 'resize' || d.type === 'vertex' || d.type === 'wall' || d.type === 'opening' || d.type === 'item') {
+    if (d.type === 'rotate' || d.type === 'resize' || d.type === 'vertex' || d.type === 'wall' || d.type === 'opening' || d.type === 'item' || d.type === 'zone') {
       st.end();
     }
   };
@@ -511,6 +530,30 @@ export function PlanCanvas() {
           const a = sub(c, { x: (u.x * o.width) / 2, y: (u.y * o.width) / 2 });
           const b = add(c, { x: (u.x * o.width) / 2, y: (u.y * o.width) / 2 });
           return <line key={o.id} data-hit="opening" data-id={o.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={selectedIds.has(o.id) ? SELECT : '#f59e0b'} strokeOpacity={0.55} strokeWidth={Math.max(wl.thickness + 4, 20 * px)} style={{ cursor: 'ew-resize' }} />;
+        })}
+        {plan.zones.map((z) => {
+          const fsz = 11 * px * 1.25;
+          const wz = Math.max(z.name.length, 3) * fsz * 0.62 + 16 * px;
+          const hz = fsz + 14 * px;
+          const on = selectedIds.has(z.id);
+          return (
+            <rect
+              key={z.id}
+              data-hit="zone"
+              data-id={z.id}
+              x={z.x - wz / 2}
+              y={z.y - hz / 2}
+              width={wz}
+              height={hz}
+              rx={6 * px}
+              fill={on ? '#dbeafe' : '#fff'}
+              fillOpacity={on ? 0.8 : 0.35}
+              stroke={on ? SELECT : '#9a958b'}
+              strokeWidth={px * 1.2}
+              strokeDasharray={on ? undefined : `${px * 3} ${px * 3}`}
+              style={{ cursor: 'move' }}
+            />
+          );
         })}
         {plan.vertices.map((v) => (
           <g key={v.id} data-hit="vertex" data-id={v.id} style={{ cursor: 'move' }}>
@@ -659,6 +702,16 @@ export function snapItem(item: Item, plan: Plan, others: Item[], thr: number): V
     const ro = normAngle(o.rotation) % 90;
     if (o.shape !== 'circle' && ro > 0.5 && ro < 89.5) continue;
     const ob = bbox(itemPieces(o).flat());
+    if (isCountertop(item) && isWorksurface(o) && bb.minX < ob.maxX && bb.maxX > ob.minX && bb.minY < ob.maxY && bb.maxY > ob.minY) {
+      // resting on an island or counter: line up with its inside edges or centre
+      tryX(ob.minX, bb.minX);
+      tryX(ob.maxX, bb.maxX);
+      tryX((ob.minX + ob.maxX) / 2, (bb.minX + bb.maxX) / 2);
+      tryY(ob.minY, bb.minY);
+      tryY(ob.maxY, bb.maxY);
+      tryY((ob.minY + ob.maxY) / 2, (bb.minY + bb.maxY) / 2);
+      continue;
+    }
     const nearY = !(bb.maxY < ob.minY - thr * 3 || bb.minY > ob.maxY + thr * 3);
     const nearX = !(bb.maxX < ob.minX - thr * 3 || bb.minX > ob.maxX + thr * 3);
     if (nearY) {

@@ -79,12 +79,19 @@ const rows: Row[] = [
   ['fridge', 'Fridge', 'kitchen', 'fridge', 'rect', 36, 30, 70, { fixed: true }],
   ['range', 'Range / stove', 'kitchen', 'range', 'rect', 30, 26, 36, { fixed: true, heat: true }],
   ['sink', 'Kitchen sink', 'kitchen', 'sink', 'rect', 33, 22, 36, { fixed: true }],
+  ['cooktop', 'Cooktop', 'kitchen', 'cooktop', 'rect', 30, 21, 36, { fixed: true, heat: true }],
   ['dishwasher', 'Dishwasher', 'kitchen', 'dishwasher', 'rect', 24, 24, 34, { fixed: true }],
 
   // Bath fixtures
   ['toilet', 'Toilet', 'bath', 'toilet', 'rect', 15, 28, 30, { fixed: true }],
   ['vanity', 'Vanity', 'bath', 'vanity', 'rect', 24, 20, 34, { fixed: true }],
   ['tub', 'Bathtub', 'bath', 'tub', 'rect', 60, 30, 20, { fixed: true }],
+
+  // Structure
+  ['stairs', 'Stairs (straight)', 'structure', 'stairs', 'rect', 36, 120, 108, { fixed: true, note: '3 × 10 ft' }],
+  ['stairs-wide', 'Stairs (wide)', 'structure', 'stairs', 'rect', 42, 132, 108, { fixed: true, note: '3.5 × 11 ft' }],
+  ['stairs-l', 'Stairs (L-shaped)', 'structure', 'stairs-l', 'L', 84, 108, 108, { fixed: true, arm: 36, note: '7 × 9 ft' }],
+  ['column', 'Column / post', 'structure', 'column', 'rect', 8, 8, 108, { fixed: true }],
 
   // Heat
   ['fireplace', 'Fireplace', 'heat', 'fireplace', 'rect', 60, 18, 48, { fixed: true, heat: true }],
@@ -115,6 +122,7 @@ export const CATALOG: CatalogEntry[] = rows.map(([id, name, category, kind, shap
 
 export const CATALOG_GROUPS: { title: string; categories: Category[] }[] = [
   { title: 'Holiday', categories: ['tree'] },
+  { title: 'Stairs & structure', categories: ['structure'] },
   { title: 'Tables', categories: ['table'] },
   { title: 'Seating', categories: ['seating', 'chair'] },
   { title: 'Storage', categories: ['storage'] },
@@ -158,10 +166,17 @@ export function swapOptions(item: Item): CatalogEntry[] {
   return [...sameKind, ...sameCat];
 }
 
+/** Fixtures that sit on top of an island or counter (a sink, a cooktop). */
+export const isCountertop = (it: Item) => it.kind === 'sink' || it.kind === 'cooktop';
+/** Surfaces that countertop fixtures can sit on. */
+export const isWorksurface = (it: Item) => it.kind === 'island' || it.kind === 'counter' || it.kind === 'sideboard' || it.kind === 'cabinet';
+/** True when one item is a countertop fixture resting on the other. */
+export const onSurface = (a: Item, b: Item) => (isCountertop(a) && isWorksurface(b)) || (isCountertop(b) && isWorksurface(a));
+
 /** Items that sit on the floor plane and never block (rugs). */
 export const isFloorLayer = (it: Item) => it.category === 'rug';
 
 /** Companion pieces that are meant to sit close to others; excluded from walkway checks. */
 export function isCompanion(it: Item): boolean {
-  return ['coffee-table', 'side-table', 'ottoman', 'nightstand', 'lamp', 'plant', 'dining-chair', 'office-chair', 'stool', 'heater'].includes(it.kind ?? '') || it.category === 'rug';
+  return ['coffee-table', 'side-table', 'ottoman', 'nightstand', 'lamp', 'plant', 'dining-chair', 'office-chair', 'stool', 'heater'].includes(it.kind ?? '') || it.category === 'rug' || isCountertop(it);
 }

@@ -33,6 +33,7 @@ export function Inspector() {
   if (sel.kind === 'item' && tool === 'select') return <ItemPanel id={sel.id} />;
   if (sel.kind === 'wall' && tool === 'walls') return <WallPanel id={sel.id} />;
   if (sel.kind === 'opening' && tool === 'walls') return <OpeningPanel id={sel.id} />;
+  if (sel.kind === 'zone' && tool === 'walls') return <ZonePanel id={sel.id} />;
   if (sel.kind === 'vertex' && tool === 'walls')
     return (
       <Panel title="Corner">
@@ -308,6 +309,42 @@ function OpeningPanel({ id }: { id: string }) {
         ) : null}
         <button className="btn danger" onClick={() => deleteOpening(id)}>
           <Icon.trash size={18} /> Delete
+        </button>
+      </div>
+    </Panel>
+  );
+}
+
+function ZonePanel({ id }: { id: string }) {
+  const doc = useStore((s) => s.doc);
+  const change = useStore((s) => s.change);
+  const setUI = useStore((s) => s.setUI);
+  const z = doc.plan.zones.find((x) => x.id === id);
+  if (!z) return null;
+  return (
+    <Panel title="Room label" sub="Drag the label to move it.">
+      <TextField
+        id="zone-name"
+        label="Name"
+        value={z.name}
+        onCommit={(name) =>
+          change((d) => {
+            const zz = d.plan.zones.find((x) => x.id === id);
+            if (zz) zz.name = name;
+          })
+        }
+      />
+      <div className="actions">
+        <button
+          className="btn danger"
+          onClick={() => {
+            change((d) => {
+              d.plan.zones = d.plan.zones.filter((x) => x.id !== id);
+            });
+            setUI({ selection: null });
+          }}
+        >
+          <Icon.trash size={18} /> Delete label
         </button>
       </div>
     </Panel>

@@ -586,7 +586,8 @@ function HelpSheet() {
       <ul>
         <li>Drag the round handle to rotate (snaps to 15°). Drag the square handle to resize.</li>
         <li>Pinch or scroll to zoom; drag empty floor to pan.</li>
-        <li><b>Walls</b> mode edits walls, doors and windows. <b>Measure</b> shows the distance between two taps.</li>
+        <li><b>Walls</b> mode edits walls, doors and windows, and room names: tap a name to rename or move it, or <b>Add room label</b>. <b>Measure</b> shows the distance between two taps.</li>
+        <li>Stairs are in <b>Add → Stairs &amp; structure</b>; the arrow points up. To rename any piece, tap it and open <b>Size, name &amp; angle</b>.</li>
         <li>Everything saves automatically in this browser. Sign in (cloud button at the top) to keep it in the cloud and use it on several devices.</li>
       </ul>
       <h3>Start over</h3>
